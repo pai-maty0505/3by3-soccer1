@@ -1,0 +1,465 @@
+# p2y（12/20 5 時、見回り）：p2x から、蹴った後を罰する 3 つ（kick_off・kick_again・contest_hold）を外し、蹴る前の立ち位置のほうびを足す。
+# p2x の結果（#3）：横への蹴り（0.25 秒後に狙いから 60° より外）0.26 → 0.34、取り合い 0.006 → 0.011、触れていた 0.032 → 0.057、試合 2.00 点（p2w_100 は 2.67）。
+# 新しいほうび kick_behind：ボールが 1 m/s より遅い間、ボールの 0.25〜1.2 m にいる時、自分 → ボールと、ボール → 狙う所の向きの cos × 8（1 秒で -8〜+8）。
+# 行って待つの直し（goto_max_s・goto_look 150 / 0.7 m・goto_keep）と、真後ろの点・動く点・まっすぐ歩く（goto_line）は p2x のまま。
+# 行って待つの近い点の 5 割を、胴の後ろ ±0.8 rad・1〜4 m に（p2x は 3 割・±0.5 rad・1〜2.5 m）。試合では、ボールが自分のゴールの側へ飛ぶたびに受ける所が後ろになる。
+# 初めの重みは試合で良かった p2w_100（p2x は p2g_300 から）。
+# p2x（12/19 22 時、試合の作業が伝えたユーザーの v25 の動画への要望 4 つ・#16）：p2w の続き（p2w_300 から）。
+# ①「相手のゴールへ蹴る。横に蹴らない」→ 蹴って 0.25 秒後のボールの向きが狙いから 60° より外なら速さ × 10、90° より外なら × 20 の罰（kick_off、1 回）。
+#   v25（p2g_300）の試合では、キッカーのシュートの 25 % が攻める向きから 60° より外・17 % が後ろ向き（試合の作業）
+# ②「集まって時間をつぶさない」→ 相手がボールの 1.5 m 以内にいて、自分がボールの 0.5 m 以内なのに蹴らずにいる（ボールが 1 m/s より遅い）罰（contest_hold）
+# ③「一度蹴ったら一回りしている → 後ろから蹴り続ける」→ 前の自分の蹴りから 4 秒以内に、狙いから 45° 以内へ 1.5 m/s より速く蹴り直したほうび（kick_again、1 回 10）。
+#   行って待つの 3 割は点を胴の真後ろ ±0.5 rad・1〜2.5 m に（goto_back_prob）。始めの所から点へのまっすぐの線から 0.5 m より外れた罰（goto_line）。
+#   p2g_300 は真後ろ 1〜2 m の点へ 5 秒で 0.5 m 以内に着いたのが 0.037・線からのずれの最大の中央値 0.76 m（goto_p2_p2g_300_back）
+# p2w の直し：行って待つの点の近くに立ち続けて goto_look を取り続けた（試合で誰も行かない時間が増えた）→ goto_look 300 → 150・1.0 → 0.7 m、行って待つは 8 秒で終わる（goto_max_s）、倒れても点を選び直さない（goto_keep）
+# ④「ボールから離れて立っているだけの時間をなくす（いつも動く）」→ 行って待つの 3 割は、点が 0.2〜0.6 m/s で動き続ける（goto_drift_prob）。
+#   試合で受ける所をボールに合わせて動かしても、ついて行けるように（止まって立つのは試合の側の決め方による）
+# p2w（12/19 夕方、試合の作業がユーザーの v24 の感想から頼んだ 2 つ）：p2g の続き。
+# 「ボールが隅にあるときにどうするかを学習すべき」→ 場面の 18 % は、ボールを板から 0.15〜0.5 m に止めて置く（3 割は隅）。1 体はボールから 1〜3 m の中の側、
+#   相手は 5 割が 2〜5 m・ほかは遠く。狙う所は相手のゴール（シュート 4〜5 m/s）か、ボールから中への向き ±1.2 rad・3〜6 m の点（パス 2.5〜3.5 m/s）。
+#   ほうび：ボールが板から 1 m より中へ出た（最後に触れた 1 体）。罰：胴が板から 0.4 m より近い・板から 0.7 m より近くで倒れた
+# 「ボールがすぐ近くを通っているのに足を出さないでそのままスルーしている」→ 場面の 17 % は、1 体の前・横を 2〜4 m/s のボールが、いちばん近い所で
+#   0.3〜1.2 m を通り過ぎる（相手は遠く）。追う形（蹴る強さと狙う所あり）。ほうび：通り過ぎる前に足が触れた。罰：触れずに 2 m より遠くへ行った
+# 12/19 20 時：行って待つの点でボールの方を向くほうびを、点から 1.0 m 以内・100 → 300 に（p2g_300 は向いている割合 0.044。試合の作業の頼み）
+# p2g（12/19 昼、試合の作業の提案）：p2b に、ほかのロボットを見ながらの行って待つを足す。p1g を試合の行って待つに使うと、ほかのロボットを
+# よけずに点へ歩き続け、ぶつかって倒れたのが 344 → 670（試合の作業 12/19）。点へ歩く・0.5 m 以内で止まってボールの方を向く・ほかのロボットが
+# 1 m より近ければ止まるかよける（goto_yield）。行って待つの間は蹴る強さの観測が 0（p2 の観測の形のまま）。p2b_300 から
+# 12/19 14 時：一人の時の倒れを減らすため、倒れた罰を 2 倍に・2 割のロボットは相手がずっと見えない（opp_hide_prob）
+# kick_p2b.yaml：kick_p2.yaml（p2）の続き（p2b）。試合の作業 12/19：p2_400 は試合でぶつかって倒れるのが 344 → 310 に減ったが、相手がそばにいない時に
+# 自分だけで倒れるのが p1e_300 の 75 → 130 回に増えた（追う時 16 → 29・待つ所へ歩く時 30 → 50）。取り合いの場面を 6 割 → 4 割にし、
+# 4 割は相手をボールから 6〜10 m の所に置いて（away_prob）、1 体で歩いて蹴る時間を増やす（p1e の歩きを保つ）。線の当たりを外した場（#17）で学ぶ
+# kick_p2.yaml：kick_f.yaml（p1f）を 1 対 1 の場（青 1・赤 1、同じ方策）にして、近い相手 1 体を観測に足した（p2）。試合の作業 12/18 20:54、ユーザー：
+# 「本当は、相手に当たらないで相手からボールを奪うということをして欲しいです。」今の追う方策（p1e）は相手の位置を入力に持っていない。
+# 観測：p1 の 59（58 + 蹴る強さ）の後ろに、いちばん近い相手の胴の、自分の胴から見た前・横・見えたか（S1 の others と同じ作り：横 180° の視野・8 m まで・9 割・
+# 雑音 0.1 + 0.05 × 距離 m、ボールと同じ遅れ。半分のロボットは前 90° だけ：opp_narrow_prob）。足した 3 つの入力の重みは 0 から始める（ts_train.py の widen）。
+# 場面：6 割は、ボールをはさんで 2 体がボールから 1〜4 m の所でボールの方を向いて立つ所から（duel_prob）。12 秒ごとに置き直す。シュートは 4〜5 m/s。
+# ほうび（足したもの）：相手に触れた（bump -10）、相手の胴が 0.5 m より近い（opp_near -20）、ほかのロボットのそばで倒れた（fall_near -1000）、
+# 相手がボールの 1.5 m 以内にいる時、0.5 秒ほかのロボットに触れずに自分が蹴り始めた（duel_win 1 回 10）。キッカーが入れない所はなし（area_off。p1 と同じ）
+# kick_f.yaml：kick_e.yaml（p1e）の続き（p1f）。ユーザー 12/18 12:51、v20 の動画の感想「④ボールを蹴っても、ゴール方向でもなければパスをする選手がいる方向でない
+# 意味のない方向に蹴る選手がいる」「⑥キーパーがボールをクリアするのはいいが、うしろに蹴るキーパーがいる」「③折角パスが来たのに、スルーする選手がいる」と「その対策のための学習を始めてください」。
+# 場面：25 % はボールの向こう側（狙う向きから ±1.6 rad・0.6〜1.5 m）にボールの方を向いて立つ所から（wrong_side_prob）、25 % は 3〜6 m 先からボールが
+# 2.5〜3.5 m/s で自分のそばへ転がってくる所から（roll_prob）。ほうび：狙いから 45° より外へ蹴った罰（kick_wild）、それが自分のゴールの方なら大きな罰（kick_own）、
+# 横の視野を 87 → 180°（S1 と同じ）。0.25 秒後に 1.5 m/s より遅い弱い蹴りの罰（kick_weak。試合では狙って蹴ったうちの 1〜2 割）、0.25 秒後の速さが言われた強さに近いほうび（kick_match。p1e はシュート 4〜5 m/s と言われて中央値 3.11 m/s）
+# kick_e.yaml：kick_d.yaml（p1d）の強さを、ユーザー 12/17 22:01 の指示に合わせた（p1e）。「蹴るスピードはグラウンドのサイズと比例させる必要がある」
+# 「グラウンドに合う強さは、パスが 2.5〜3.5 m/s、シュートが 4〜5 m/s。その速度で学習をしてください。」。パスの場面（6 割）は点まで 3〜7 m・
+# 2.5〜3.5 m/s（点に 1.5〜2 m/s で着く強さ）、シュートの場面（4 割）は 4〜5 m/s でゴールへ（shot_speed。8 m/s の場面はなし）
+# kick_d.yaml：kick_c.yaml（p1c）の直し（p1d）。p1c は 200 回目でも、言われた強さと関係なく中央値 5 m/s で蹴った（試合では 9 割の所が 9 m/s）。
+# 強く蹴って点のそばを通り過ぎてもほうびが出て、すぐ次の点になるので行き過ぎの罰もなかった。直し：点に着いた時の速さが 2.5 m/s より遅い時だけほうび（soft_reach_v）、
+# 強さは試合のパスと同じく「点に 1.5〜3 m/s で着く強さ」（soft_v_end・soft_decel 0.643 m/s²）、点は 3〜10 m、強すぎる罰を 3 倍（kick_over_coef）
+# kick_c.yaml：kick_b.yaml（p1b）に、蹴る強さを選べるようにした（p1c）。観測の最後に蹴る強さ kick_v / 8 を足し（58 → 59）、6 割の場面で
+# ボールから 3〜8 m・前から ±1.2 rad の点を狙う所にして、3〜8 m/s で蹴らせる（kick_v より 0.5 m/s 以上速いと kick_speed から引く）。点の 1 m 以内にボールが来たら
+# ほうび（soft_reach）と次の点。点の場面ではゴールのほうびなし。試合でキーパー・追う役が p1a で味方へ蹴ると強すぎ、s2d（S1 の続き）の弱い蹴りは向きが合わなかった（#14）
+# kick_b.yaml：kick.yaml（P1）と同じで、狙いへ向かう蹴りのほうび kick_speed（狙いと違う向きに罰・弱い当て方も数える）を足した（p1b）。
+# 試合の mix では追う役とキーパーの蹴りは p1a で、弱い蹴りが狙いから 45° 以上ずれた（#7）
+# 清華大学の upstream/code/envs/T1.yaml を写したもの（Copyright (c) 2026, Tsinghua University and ByteDance Ltd.、BSD-3-Clause）。
+# 3by3-soccer では sim.nconmax・sim.njmax・randomization.foot_friction などを足せる（scripts/learn/ts_env.py）。
+basic:
+  checkpoint: null # set to -1 to load last saved model
+  headless: false
+  device: "cuda:0"
+  max_iterations: 20000
+  seed: 42 # set to -1 to choose random seed
+  description: ""
+
+env:
+  num_envs: 8192
+  num_observations: 62 # p2：59 + 近い相手 1 体 × 3（前・横・見えたか）
+  robots_per_world: 2 # p2：青 1・赤 1（同じ方策）
+  opp_obs: 1 # p2：観測に足す近い相手の数
+  away_prob: 0.4 # p2b：相手をボールから away_dist m の所に置く割合
+  away_dist: [6.0, 10.0]
+  duel_prob: 0.4 # p2b：0.6 → 0.4。 # p2：場面の置き直しで、2 体がボールをはさんで立つ所から始める割合
+  goto_prob: 0.4 # p2g：場面の置き直しで、行って待つになる割合（1 体ごと）
+  goto_near_prob: 0.7 # p2g：そのうち行く点を今いる所から goto_near_dist m（前・横・後ろ）に。残りは競技場のどこか
+  goto_near_dist: [1.0, 4.0]
+  goto_block_prob: 0.5 # p2g：行く点までの線の上に相手を置く（半分は止まって立つ・半分はそのまま動く）
+  goto_block_dist: [0.5, 1.5]
+  goto_close_prob: 0.2 # p2g：行って待つの始まりに、相手が 0.3〜0.6 m にくっついている
+  goto_hold: 2.0 # p2g：点で 2 秒止まったら、ボールを蹴る形に戻る
+  goto_back_prob: 0.5 # p2y：0.3 → 0.5（試合で赤のキッカーが真後ろ 2.4 m の受ける所へ歩かず 8 秒立っていた。試合の作業 12/20）。近い点のうち、胴の後ろにする割合
+  goto_back_dist: [1.0, 4.0] # p2y：[1.0, 2.5] → [1.0, 4.0]
+  goto_back_spread: 0.8 # p2y：真後ろ ±0.5 → ±0.8 rad（斜め後ろも）
+  goto_drift_prob: 0.3 # p2x：行って待つの点が動き続ける割合
+  goto_drift_speed: [0.2, 0.6]
+  goto_keep: true # p2x：倒れて起き上がっても、行って待つ・点を選び直さない（p2w は倒れると 4 割で近い点の行って待つになり、goto_look・goto_close を取り直せた。
+  # wall の試験で p2w_300 は 1 体・1 分あたり 29.74 回倒れた。p2g_300 は 2.41）
+  goto_max_s: 8.0 # p2x：行って待つは 8 秒で終わり、ボールを蹴る形に戻る（p2w は点の近くに立ち続けて goto_look を取り続けた）
+  wall_prob: 0.18 # p2w：場面の置き直しで、ボールを板のそばに置く割合
+  wall_dist: [0.15, 0.5] # p2w：板からボールの真ん中まで
+  wall_corner_prob: 0.3 # p2w：そのうち隅（横と奥の両方の板のそば）
+  wall_opp_near: 0.5 # p2w：相手もボールから 2〜5 m の中の側に置く割合
+  passby_prob: 0.17 # p2w：すぐ近くをボールが通り過ぎる場面の割合
+  passby_dist: [0.3, 1.2] # p2w：ボールの通り道とロボットの胴の、いちばん近い所の距離
+  passby_speed: [2.0, 4.0] # p2w：いちばん近い所でのボールの速さ
+  pt_prob: 0.5 # p2w：その 2 つの場面で、中の点へパスの強さで蹴る割合（ほかは相手のゴールへシュート）
+  duel_dist: [1.0, 4.0] # p2
+  area_off: true # p2：p1 と同じく、キッカーが入れない所なし
+  opp_narrow_prob: 0.5 # p2：この割合のロボットは、相手が前 90° の中だけ見える（試合の目は前の目だけで相手を測る。試合の作業 12/18）
+  opp_narrow_deg: 90.
+  opp_hide_prob: 0.2 # p2g：この割合のロボットは、場面のあいだ相手がずっと見えない（試合では相手が目に入らない時が多い。p1 系と同じ一人の歩きを忘れない）
+  num_critic_obs: 73 # p2：71 + 近い相手 1 体の正しい位置 × 2
+  kick_v_obs: true
+  soft_prob: 0.0 # p2：1 対 1 では点へ蹴る場面はない（1 体の時だけ）。p1f は 0.6。 場面を置き直す時、この割合で点へ蹴る場面にする（残りはゴールへ 8 m/s まで）
+  soft_speed: [2.5, 3.5]
+  shot_speed: [4.0, 5.0]
+  soft_dist: [3.0, 7.0]
+  soft_v_end: [1.5, 2.0]
+  soft_decel: 0.643
+  soft_reach_v: 2.5
+  soft_ang: 1.2
+  soft_reach_dist: 1.0
+  wrong_side_prob: 0.25 # p1f：ボールの向こう側から回り込む場面
+  wrong_side_ang: 1.6
+  roll_prob: 0.25 # p1f：ボールが転がってくる場面
+  roll_speed: [2.5, 3.5]
+  scene_end_s: 12. # p1f：12 秒ごとに場面を置き直す（点の場面は 60 秒続き、回り込み・転がってくる場面がほとんど来ないので）
+  num_privileged_obs: 14
+  num_amp_obs: 41
+  num_actions: 15
+  env_spacing: 1.
+
+motion:
+  motion_path: "data"
+  reference_state_init: true
+  replay_buffer_size: 1000000
+
+runner:
+  num_stack: 50
+  horizon_length: 24
+  save_path: "."
+  save_interval: 100
+  use_wandb: true
+
+viewer:
+  pos: [3., -3., 2.] # [m]
+  lookat: [0., 0., 0.] # [m]
+  record_video: false
+  record_interval: 5. # [s]
+  record_env_idx: 0
+
+algorithm:
+  num_learning_epochs: 5
+  num_mini_batches: 4
+  history_embedding_dim: 64
+  learning_rate: 1.e-3
+  discriminator_lr: 1.e-4
+  gamma: 0.995
+  lam: 0.95
+  bound_coef: 100.0
+  reconstruction_coef: 1.0
+  entropy_coef: -0.01
+  symmetric_coef: 10.
+  amp_coef: 1.0
+  grad_pen_coef: 5.0
+  desired_kl: 0.01
+  advantage_coef: [2.0, 1.0]
+  amp_reward_coef: 0.3
+
+sim:
+  dt: 0.002
+  substeps: 1
+  up_axis: "z"
+  gravity: [0.0, 0.0, -9.81]
+  physics_engine: "physx" # "physx" or "flex"
+  physx:
+    num_threads: 4 # Number of worker threads per scene used by PhysX - for CPU PhysX only.
+    solver_type: 1 # 0: pgs, 1: tgs
+    num_position_iterations: 4
+    num_velocity_iterations: 1
+    contact_offset: 0.02
+    rest_offset: 0.0
+    bounce_threshold_velocity: 0.2
+    max_depenetration_velocity: 100.0
+    default_buffer_size_multiplier: 5.0
+    max_gpu_contact_pairs: 8388608 # 8*1024*1024
+    num_subscenes: 4 # Splits the simulation into N physics scenes and runs each one in a separate thread
+    contact_collection: 1 # 0: CC_NEVER (don't collect contact info), 1: CC_LAST_SUBSTEP (collect only contacts on last substep), 2: CC_ALL_SUBSTEPS (broken - do not use!)
+
+asset:
+  file: "resources/T1.urdf"
+  mujoco_file: "resources/T1.xml"
+  name: "T1"
+  base_name: "Trunk"
+  head_name: "H2"
+  foot_names: ["left_foot_link", "right_foot_link"]
+  disable_gravity: false
+  default_dof_drive_mode: 3 # see GymDofDriveModeFlags (0 is none, 1 is pos tgt, 2 is vel tgt, 3 effort)
+  collapse_fixed_joints: true # bug: if collapse_fixed_joints = false, foot doesn't collide with ground
+  fix_base_link: false # fix the base of the robot
+  self_collisions: 0 # 1 to disable, 0 to enable...bitwise filter
+  replace_cylinder_with_capsule: false # replace collision cylinders with capsules, leads to faster/more stable simulation
+  flip_visual_attachments: false # Some .obj meshes must be flipped from y-up to z-up
+  density: 0.001
+  angular_damping: 0.
+  linear_damping: 0.
+  max_angular_velocity: 1000.
+  max_linear_velocity: 1000.
+  armature: 0.
+  thickness: 0.01
+  feet_edge_pos: [[ 0.1215,  0.05, -0.0432508],
+                  [ 0.1215, -0.05, -0.0432508],
+                  [-0.1015,  0.05, -0.0432508],
+                  [-0.1015, -0.05, -0.0432508]] # x,y,z [m]
+  camera_pos: [0.07, 0.0, 0.11] # x,y,z [m]
+  camera_fov: [180, 58] # H, V。p1f：横を 87 → 180°（S1 と同じ。試合の作業 12/18：追う役だけ前 87° に絞る mixsee を外せる）
+
+init_state:
+  pos: [0.0, 0.0, 0.72] # x,y,z [m]
+  rot: [0.0, 0.0, 0.0, 1.0] # x,y,z,w [quat]
+  lin_vel: [0.0, 0.0, 0.0] # x,y,z [m/s]
+  ang_vel: [0.0, 0.0, 0.0] # x,y,z [rad/s]
+  default_joint_angles: {"Hip_Pitch": -0.2, "Knee_Pitch": 0.4, "Ankle_Pitch": -0.25, "default": 0.} # target angles when action = 0.0
+
+control:
+  stiffness: {"Head": 50, "Waist": 200., "Hip": 200., "Knee": 200., "Ankle": 50.} # [N*m/rad]
+  damping: {"Head": 1, "Waist": 5., "Hip": 5., "Knee": 5., "Ankle": 1.} # [N*m*s/rad]
+  action_scale: 1.
+  decimation: 10
+
+terrain:
+  type: "trimesh" # "plane" or "trimesh"
+  static_friction: 0.5
+  dynamic_friction: 0.5
+  restitution: 0.
+  # trimesh only:
+  terrain_length: 20.
+  terrain_width: 20.
+  border_size: 20.
+  num_terrains: 8
+  terrain_proportions: [0.0, 0.0, 0.5, 0.5] # terrain types: [plane, slope, random, discrete]
+  slope: 0.1
+  random_height: 0.05
+  discrete_height: 0.02
+  horizontal_scale: 0.1
+  vertical_scale: 0.005
+  slope_threshold: 2.0
+
+normalization:
+  gravity: 1.0
+  lin_vel: 1.0
+  ang_vel: 1.0
+  dof_pos: 1.0
+  dof_vel: 0.1
+  push_force: 0.1
+  push_torque: 0.5
+  clip_actions: 1.
+
+noise:
+  gravity:
+    range: [0., 0.01]
+    operation: "additive"
+    distribution: "gaussian"
+  lin_vel:
+    range: [0., 0.05]
+    operation: "additive"
+    distribution: "gaussian"
+  ang_vel:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+  dof_pos:
+    range: [0., 0.01]
+    operation: "additive"
+    distribution: "gaussian"
+  dof_vel:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+  height:
+    range: [0., 0.02]
+    operation: "additive"
+    distribution: "gaussian"
+  goal_pos:
+    range: [0., 0.5]
+    operation: "additive"
+    distribution: "gaussian"
+  base_yaw:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+
+randomization:
+  init_dof_pos:
+    range: [0., 0.05]
+    operation: "additive"
+    distribution: "gaussian"
+  init_base_pos_xy:
+    range: [-1., 1.]
+    operation: "additive"
+    distribution: "uniform"
+  init_base_lin_vel_xy:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+
+  kick_interval_s: 2.
+  kick_lin_vel:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+  kick_ang_vel:
+    range: [0., 0.02]
+    operation: "additive"
+    distribution: "gaussian"
+
+  push_interval_s: 5.
+  push_duration_s: 1.
+  push_force:
+    range: [0., 20.]
+    operation: "additive"
+    distribution: "gaussian"
+  push_torque:
+    range: [0., 2.]
+    operation: "additive"
+    distribution: "gaussian"
+
+  reset_ball_prob: 1.e-3
+  kick_ball_prob: 5.e-3
+  kick_ball_vel: 0.5
+  ball_delay_step:
+    range: [6, 1]
+    operation: "additive"
+    distribution: "gaussian"
+
+  dof_offset:
+    range: [-0.05, 0.05]
+    operation: "additive"
+    distribution: "uniform"
+  dof_stiffness:
+    range: [0.95, 1.05]
+    operation: "scaling"
+    distribution: "uniform"
+  dof_damping:
+    range: [0.95, 1.05]
+    operation: "scaling"
+    distribution: "uniform"
+
+  friction:
+    range: [0.0, 1.0]
+    operation: "additive"
+    distribution: "uniform"
+  compliance:
+    range: [0.5, 1.5]
+    operation: "additive"
+    distribution: "uniform"
+  restitution:
+    range: [0.0, 1.0]
+    operation: "additive"
+    distribution: "uniform"
+
+  base_com:
+    range: [-0.05, 0.05]
+    operation: "additive"
+    distribution: "uniform"
+  base_mass:
+    range: [0.95, 1.05]
+    operation: "scaling"
+    distribution: "uniform"
+  other_com:
+    range: [-0.005, 0.005]
+    operation: "additive"
+    distribution: "uniform"
+  other_mass:
+    range: [0.98, 1.02]
+    operation: "scaling"
+    distribution: "uniform"
+
+  ball_mass:
+    range: [0.4, 0.45]
+    operation: "additive"
+    distribution: "uniform"
+  ball_restitution:
+    range: [0.0, 1.0]
+    operation: "additive"
+    distribution: "uniform"
+  ball_friction:
+    range: [0.1, 0.3]
+    operation: "additive"
+    distribution: "uniform"
+
+rewards:
+  scales:
+    survival: 3.
+    termination: -2000. # p2g：-1000 → -2000（試合の作業 12/19：p2b は試合で自分だけで倒れたのが 85 → 133、1 対 1 の場で離れて倒れた 2.03 回/分。相手のそばで倒れた時は fall_near でさらに -1000）
+    bump: -10. # p2：ほかのロボットに触れた
+    opp_near: -20. # p2：相手の胴が 0.5 m より近い
+    fall_near: -1000. # p2：倒れた時、ほかのロボットが 0.6 m より近かった（termination に足す）
+    duel_win: 10. # p2：相手がボールの 1.5 m 以内にいる時、0.5 秒ほかのロボットに触れずに自分が蹴り始めた（1 回 10）
+    goto_distance: 300. # p2g（p1g と同じ）：行って待つ時、行く点へ近づいた距離（goto_vmax より速い分は数えない）
+    goto_hold: 200. # 行く点から 0.3 m 以内でゆっくり
+    goto_vel: 10. # 点までの距離に合わせた速さ
+    goto_close: 100. # 点に近いほど大きいほうび
+    goto_look: 150. # p2x：300 → 150・点から 0.7 m 以内（p2w は点の 0.3〜1.0 m に立ち続けて、これを取り続けた。terms.csv で 0.19 → 0.89 / 歩）。# p2w：100 → 300、点から 1.0 m 以内で（goto_look_dist。p2g_300 は点の 0.5 m 以内でボールの方を向いている割合 0.044。背を向けて立つとパスが来ても見えない：試合の作業 12/19）。 # p2g：50 → 100（p1g は点の近くでボールの方を向く割合が 0.646 → 0.304 に減った）
+    goto_ball: -300. # 行って待つ時、ボールへ近づいた距離のうち行く点へ近づいた分を超えた分
+    goto_touch: -50. # 行って待つ時、足の端がボールから 0.25 m 以内
+    goto_fall: -6000. # 行って待つの間に倒れた
+    goto_fast: -20. # 行って待つ時、goto_fast_v（1.0 m/s）より速い分
+    goto_spin: -50. # 行って待つ時、体が 1 rad/s より速く回った分
+    wall_out: 30. # p2w：板のそばのボールを、板から 1 m より中へ出した（最後に触れた 1 体、1 回 30）
+    wall_band: -20. # p2w：胴が板から 0.4 m より近い（1 歩 -0.4）
+    wall_fall: -1000. # p2w：板から 0.7 m より近くで倒れた（termination に足す）
+    passby_touch: 30. # p2w：すぐ近くを通るボールに、通り過ぎる前に足が触れた（1 回 30）
+    passby_miss: -30. # p2w：触れずに 2 m より遠くへ行った（1 回 -30）
+    goto_yield: -15. # p2g：ほかのロボットが 1 m より近いのに、その方へ進む速さ（0.5 m/s で 1 歩 -0.15、点へ 0.8 m/s で近づくほうびは 1 歩 +0.1）
+    pos_still: -100.
+    goal: 15.
+    ball_distance: 50.
+    goal_distance: 500.
+    kick_ball: -20.
+    side_kick_ball: 20.
+    face_ball_pitch: -0.5
+    face_ball_yaw: -0.5
+    root_acc: -1.e-3
+    action_rate: -1.
+    head_action_rate: -15.
+    dof_pos_limits: -100.
+    collision: -100.
+    feet_min_distance: -5.
+    soft_reach: 20. # p1c：ボールが点の 1 m 以内に来た（1 回 20）
+    kick_wild: -100. # p1f：狙いから 45° より外へ蹴った（ボールの速さ。3 m/s で 1 歩 -6、kick_speed は 4 m/s で 1 歩 +12）
+    kick_own: -200. # p1f：それが自分のゴールの方（足して 3 m/s で 1 歩 -18。試しに p1e 500 を 16 秒動かすと、外れた蹴り（速さの合計）の約 4 分の 1 がこれだった）
+    kick_weak: -5. # p1f：0.25 秒後に 1.5 m/s より遅い（1 回 -5）
+    kick_match: 10. # p1f：0.25 秒後の速さが言われた強さ ±1 m/s（1 回 0〜10）
+    kick_off: 0. # p2y：外した（p2x で横への蹴りが 0.26 → 0.34 に増えた）。前は -10 # p2x：0.25 秒後に狙いから 60° より外へ（速さ。3 m/s で 1 回 -30、90° より外は -60）
+    kick_again: 0. # p2y：外した（蹴る回数が増え、狙いが雑になった）。前は 10 # p2x：前の自分の蹴りから 4 秒以内に狙いへ蹴り直した（1 回 10）
+    contest_hold: 0. # p2y：外した（取り合い・ぶつかりがかえって増えた）。前は -5。相手がそばにいるのに、ボールの 0.5 m 以内で蹴らずにいる（1 歩 -0.1）
+    kick_behind: 8. # p2y：ボールが遅い間、ボールの 0.25〜1.2 m で、ボールの後ろ（狙いの反対側）にいる cos（1 秒で -8〜+8）
+    goto_line: -10. # p2x：行って待つで、まっすぐの線から 0.5 m より外れた分（1 m 外れて 1 歩 -0.1）
+    kick_speed: 150. # p1b：足のそばでボールが速くなった時の、狙う所へ向かう速さ（team.yaml と同じ重さ）
+  rew_group_item: ["goal", "ball_distance", "goal_distance", "kick_speed", "soft_reach", "kick_weak", "kick_match", "duel_win", "goto_distance", "goto_hold", "goto_close", "wall_out", "passby_touch"]
+  fall_continue: true # p2：倒れてもその場で起き上がって続く（S1 と同じ）
+  bump_mates_only: false # p2：相手に触れても bump
+  opp_near_dist: 0.5
+  goto_vmax: 1.0 # p2g（p1g と同じ）
+  goto_fast_v: 1.0
+  goto_yield_dist: 1.0
+  goto_look_dist: 0.7 # p2x：1.0 → 0.7。 p2w：点からこれより近い時、ボールの方を向くほうび（p2g までは 0.5）
+  kick_again_s: 4.0 # p2x
+  kick_behind_slow: 1.0 # p2y
+  kick_behind_near: 0.25
+  kick_behind_far: 1.2
+  goto_line_free: 0.5 # p2x：ほかのロボットをよける時の回り道（goto_block）も考えて 0.5 m までは罰なし
+  contest_near: 0.5 # p2x
+  contest_slow: 1.0
+  contest_opp: 1.5
+  touch_dist: 0.2 # p2w：足の端がボールからこれより近ければ触れた
+  wall_out_dist: 1.0
+  wall_band: 0.4
+  wall_fall_dist: 0.7
+  duel_opp_dist: 1.5
+  duel_clean_s: 0.5
+  kick_over_coef: 3.0
+  kick_aim_strict: true # p1b：狙いから横へずれた速さを kick_speed から引く
+  kick_dv: 0.5 # p1b：弱く当てた時も蹴りと数える（1.0 → 0.5 m/s）
+  episode_length_s: 60.
+  terminate_height: 0.45
+  terminate_vel: 50.
+  terminate_contacts_on: []
+  penalize_contacts_on: ["Trunk", "H1", "H2", "AL", "AR", "Waist", "Hip", "Shank", "Ankle"]
+  only_positive_rewards: false # if true negative total rewards are clipped at zero (avoids early termination problems)
+  soft_dof_pos_limit: 0.9 # percentage of urdf limits, values above this limit are penalized
+  max_kick_vel: 2.0
+  feet_min_distance: 0.1
+  penalize_pos: 0.7
+  penalize_yaw: 1.0
+  penalize_pos_distance: 1.0

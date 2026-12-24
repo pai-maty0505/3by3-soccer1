@@ -1,0 +1,8 @@
+# Python 3.12。CPU だけで動く（GPU は要らない）
+# torch は CPU 版：pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+mujoco==3.16.0
+numpy==2.5.4
+pillow==12.3.0
+opencv-python-headless==5.0.0.93
+imageio-ffmpeg==0.8.1
+PyYAML==6.0.4

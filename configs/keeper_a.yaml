@@ -1,0 +1,358 @@
+# keeper_a.yaml：kick_f.yaml（p1f）に、キーパーのセーブの場面を足した（k1）。ユーザー 12/18 12:51「⑧すべてのキーパーが、ボールに対する反応が遅くて得点される」。
+# 試合のキーパーのセーブは keeper3（kicker_and_keeper の Brax、8 m/s のシュートで学んだ）のまま。場面の 5 割：自分のゴールの前 0.4〜1.2 m に前を向いて立ち、
+# 3〜6 m 先から 4〜5 m/s のシュートが来る（7 割は自分の横 ±0.8 m へ）。止めた・はじいたらほうび（save_block）、入れられたら罰（save_miss）、
+# ボールの通り道に横から入るほうび（save_track）。止めた後は p1f と同じく相手のゴール・点へ蹴る（自分のゴールの方へ蹴ると罰）。p1f 400 から学ぶ
+# kick_f.yaml：kick_e.yaml（p1e）の続き（p1f）。ユーザー 12/18 12:51、v20 の動画の感想「④ボールを蹴っても、ゴール方向でもなければパスをする選手がいる方向でない
+# 意味のない方向に蹴る選手がいる」「⑥キーパーがボールをクリアするのはいいが、うしろに蹴るキーパーがいる」「③折角パスが来たのに、スルーする選手がいる」と「その対策のための学習を始めてください」。
+# 場面：25 % はボールの向こう側（狙う向きから ±1.6 rad・0.6〜1.5 m）にボールの方を向いて立つ所から（wrong_side_prob）、25 % は 3〜6 m 先からボールが
+# 2.5〜3.5 m/s で自分のそばへ転がってくる所から（roll_prob）。ほうび：狙いから 45° より外へ蹴った罰（kick_wild）、それが自分のゴールの方なら大きな罰（kick_own）、
+# 横の視野を 87 → 180°（S1 と同じ）。0.25 秒後に 1.5 m/s より遅い弱い蹴りの罰（kick_weak。試合では狙って蹴ったうちの 1〜2 割）、0.25 秒後の速さが言われた強さに近いほうび（kick_match。p1e はシュート 4〜5 m/s と言われて中央値 3.11 m/s）
+# kick_e.yaml：kick_d.yaml（p1d）の強さを、ユーザー 12/17 22:01 の指示に合わせた（p1e）。「蹴るスピードはグラウンドのサイズと比例させる必要がある」
+# 「グラウンドに合う強さは、パスが 2.5〜3.5 m/s、シュートが 4〜5 m/s。その速度で学習をしてください。」。パスの場面（6 割）は点まで 3〜7 m・
+# 2.5〜3.5 m/s（点に 1.5〜2 m/s で着く強さ）、シュートの場面（4 割）は 4〜5 m/s でゴールへ（shot_speed。8 m/s の場面はなし）
+# kick_d.yaml：kick_c.yaml（p1c）の直し（p1d）。p1c は 200 回目でも、言われた強さと関係なく中央値 5 m/s で蹴った（試合では 9 割の所が 9 m/s）。
+# 強く蹴って点のそばを通り過ぎてもほうびが出て、すぐ次の点になるので行き過ぎの罰もなかった。直し：点に着いた時の速さが 2.5 m/s より遅い時だけほうび（soft_reach_v）、
+# 強さは試合のパスと同じく「点に 1.5〜3 m/s で着く強さ」（soft_v_end・soft_decel 0.643 m/s²）、点は 3〜10 m、強すぎる罰を 3 倍（kick_over_coef）
+# kick_c.yaml：kick_b.yaml（p1b）に、蹴る強さを選べるようにした（p1c）。観測の最後に蹴る強さ kick_v / 8 を足し（58 → 59）、6 割の場面で
+# ボールから 3〜8 m・前から ±1.2 rad の点を狙う所にして、3〜8 m/s で蹴らせる（kick_v より 0.5 m/s 以上速いと kick_speed から引く）。点の 1 m 以内にボールが来たら
+# ほうび（soft_reach）と次の点。点の場面ではゴールのほうびなし。試合でキーパー・追う役が p1a で味方へ蹴ると強すぎ、s2d（S1 の続き）の弱い蹴りは向きが合わなかった（#14）
+# kick_b.yaml：kick.yaml（P1）と同じで、狙いへ向かう蹴りのほうび kick_speed（狙いと違う向きに罰・弱い当て方も数える）を足した（p1b）。
+# 試合の mix では追う役とキーパーの蹴りは p1a で、弱い蹴りが狙いから 45° 以上ずれた（#7）
+# 清華大学の upstream/code/envs/T1.yaml を写したもの（Copyright (c) 2026, Tsinghua University and ByteDance Ltd.、BSD-3-Clause）。
+# 3by3-soccer では sim.nconmax・sim.njmax・randomization.foot_friction などを足せる（scripts/learn/ts_env.py）。
+basic:
+  checkpoint: null # set to -1 to load last saved model
+  headless: false
+  device: "cuda:0"
+  max_iterations: 20000
+  seed: 42 # set to -1 to choose random seed
+  description: ""
+
+env:
+  num_envs: 8192
+  num_observations: 59 # p1c：58 + 蹴る強さ（kick_v / 8）
+  num_critic_obs: 71
+  kick_v_obs: true
+  soft_prob: 0.6 # 場面を置き直す時、この割合で点へ蹴る場面にする（残りはゴールへ 8 m/s まで）
+  soft_speed: [2.5, 3.5]
+  shot_speed: [4.0, 5.0]
+  soft_dist: [3.0, 7.0]
+  soft_v_end: [1.5, 2.0]
+  soft_decel: 0.643
+  soft_reach_v: 2.5
+  soft_ang: 1.2
+  soft_reach_dist: 1.0
+  wrong_side_prob: 0.15 # k1：0.25 → 0.15。p1f：ボールの向こう側から回り込む場面
+  wrong_side_ang: 1.6
+  roll_prob: 0.15 # k1：0.25 → 0.15。p1f：ボールが転がってくる場面
+  roll_speed: [2.5, 3.5]
+  save_prob: 0.5 # k1：キーパーのセーブの場面
+  save_speed: [4.0, 5.0]
+  scene_end_s: 8. # k1：12 → 8 秒。 p1f：12 秒ごとに場面を置き直す（点の場面は 60 秒続き、回り込み・転がってくる場面がほとんど来ないので）
+  num_privileged_obs: 14
+  num_amp_obs: 41
+  num_actions: 15
+  env_spacing: 1.
+
+motion:
+  motion_path: "data"
+  reference_state_init: true
+  replay_buffer_size: 1000000
+
+runner:
+  num_stack: 50
+  horizon_length: 24
+  save_path: "."
+  save_interval: 100
+  use_wandb: true
+
+viewer:
+  pos: [3., -3., 2.] # [m]
+  lookat: [0., 0., 0.] # [m]
+  record_video: false
+  record_interval: 5. # [s]
+  record_env_idx: 0
+
+algorithm:
+  num_learning_epochs: 5
+  num_mini_batches: 4
+  history_embedding_dim: 64
+  learning_rate: 1.e-3
+  discriminator_lr: 1.e-4
+  gamma: 0.995
+  lam: 0.95
+  bound_coef: 100.0
+  reconstruction_coef: 1.0
+  entropy_coef: -0.01
+  symmetric_coef: 10.
+  amp_coef: 1.0
+  grad_pen_coef: 5.0
+  desired_kl: 0.01
+  advantage_coef: [2.0, 1.0]
+  amp_reward_coef: 0.3
+
+sim:
+  dt: 0.002
+  substeps: 1
+  up_axis: "z"
+  gravity: [0.0, 0.0, -9.81]
+  physics_engine: "physx" # "physx" or "flex"
+  physx:
+    num_threads: 4 # Number of worker threads per scene used by PhysX - for CPU PhysX only.
+    solver_type: 1 # 0: pgs, 1: tgs
+    num_position_iterations: 4
+    num_velocity_iterations: 1
+    contact_offset: 0.02
+    rest_offset: 0.0
+    bounce_threshold_velocity: 0.2
+    max_depenetration_velocity: 100.0
+    default_buffer_size_multiplier: 5.0
+    max_gpu_contact_pairs: 8388608 # 8*1024*1024
+    num_subscenes: 4 # Splits the simulation into N physics scenes and runs each one in a separate thread
+    contact_collection: 1 # 0: CC_NEVER (don't collect contact info), 1: CC_LAST_SUBSTEP (collect only contacts on last substep), 2: CC_ALL_SUBSTEPS (broken - do not use!)
+
+asset:
+  file: "resources/T1.urdf"
+  mujoco_file: "resources/T1.xml"
+  name: "T1"
+  base_name: "Trunk"
+  head_name: "H2"
+  foot_names: ["left_foot_link", "right_foot_link"]
+  disable_gravity: false
+  default_dof_drive_mode: 3 # see GymDofDriveModeFlags (0 is none, 1 is pos tgt, 2 is vel tgt, 3 effort)
+  collapse_fixed_joints: true # bug: if collapse_fixed_joints = false, foot doesn't collide with ground
+  fix_base_link: false # fix the base of the robot
+  self_collisions: 0 # 1 to disable, 0 to enable...bitwise filter
+  replace_cylinder_with_capsule: false # replace collision cylinders with capsules, leads to faster/more stable simulation
+  flip_visual_attachments: false # Some .obj meshes must be flipped from y-up to z-up
+  density: 0.001
+  angular_damping: 0.
+  linear_damping: 0.
+  max_angular_velocity: 1000.
+  max_linear_velocity: 1000.
+  armature: 0.
+  thickness: 0.01
+  feet_edge_pos: [[ 0.1215,  0.05, -0.0432508],
+                  [ 0.1215, -0.05, -0.0432508],
+                  [-0.1015,  0.05, -0.0432508],
+                  [-0.1015, -0.05, -0.0432508]] # x,y,z [m]
+  camera_pos: [0.07, 0.0, 0.11] # x,y,z [m]
+  camera_fov: [180, 58] # H, V。p1f：横を 87 → 180°（S1 と同じ。試合の作業 12/18：追う役だけ前 87° に絞る mixsee を外せる）
+
+init_state:
+  pos: [0.0, 0.0, 0.72] # x,y,z [m]
+  rot: [0.0, 0.0, 0.0, 1.0] # x,y,z,w [quat]
+  lin_vel: [0.0, 0.0, 0.0] # x,y,z [m/s]
+  ang_vel: [0.0, 0.0, 0.0] # x,y,z [rad/s]
+  default_joint_angles: {"Hip_Pitch": -0.2, "Knee_Pitch": 0.4, "Ankle_Pitch": -0.25, "default": 0.} # target angles when action = 0.0
+
+control:
+  stiffness: {"Head": 50, "Waist": 200., "Hip": 200., "Knee": 200., "Ankle": 50.} # [N*m/rad]
+  damping: {"Head": 1, "Waist": 5., "Hip": 5., "Knee": 5., "Ankle": 1.} # [N*m*s/rad]
+  action_scale: 1.
+  decimation: 10
+
+terrain:
+  type: "trimesh" # "plane" or "trimesh"
+  static_friction: 0.5
+  dynamic_friction: 0.5
+  restitution: 0.
+  # trimesh only:
+  terrain_length: 20.
+  terrain_width: 20.
+  border_size: 20.
+  num_terrains: 8
+  terrain_proportions: [0.0, 0.0, 0.5, 0.5] # terrain types: [plane, slope, random, discrete]
+  slope: 0.1
+  random_height: 0.05
+  discrete_height: 0.02
+  horizontal_scale: 0.1
+  vertical_scale: 0.005
+  slope_threshold: 2.0
+
+normalization:
+  gravity: 1.0
+  lin_vel: 1.0
+  ang_vel: 1.0
+  dof_pos: 1.0
+  dof_vel: 0.1
+  push_force: 0.1
+  push_torque: 0.5
+  clip_actions: 1.
+
+noise:
+  gravity:
+    range: [0., 0.01]
+    operation: "additive"
+    distribution: "gaussian"
+  lin_vel:
+    range: [0., 0.05]
+    operation: "additive"
+    distribution: "gaussian"
+  ang_vel:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+  dof_pos:
+    range: [0., 0.01]
+    operation: "additive"
+    distribution: "gaussian"
+  dof_vel:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+  height:
+    range: [0., 0.02]
+    operation: "additive"
+    distribution: "gaussian"
+  goal_pos:
+    range: [0., 0.5]
+    operation: "additive"
+    distribution: "gaussian"
+  base_yaw:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+
+randomization:
+  init_dof_pos:
+    range: [0., 0.05]
+    operation: "additive"
+    distribution: "gaussian"
+  init_base_pos_xy:
+    range: [-1., 1.]
+    operation: "additive"
+    distribution: "uniform"
+  init_base_lin_vel_xy:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+
+  kick_interval_s: 2.
+  kick_lin_vel:
+    range: [0., 0.1]
+    operation: "additive"
+    distribution: "gaussian"
+  kick_ang_vel:
+    range: [0., 0.02]
+    operation: "additive"
+    distribution: "gaussian"
+
+  push_interval_s: 5.
+  push_duration_s: 1.
+  push_force:
+    range: [0., 20.]
+    operation: "additive"
+    distribution: "gaussian"
+  push_torque:
+    range: [0., 2.]
+    operation: "additive"
+    distribution: "gaussian"
+
+  reset_ball_prob: 1.e-3
+  kick_ball_prob: 5.e-3
+  kick_ball_vel: 0.5
+  ball_delay_step:
+    range: [6, 1]
+    operation: "additive"
+    distribution: "gaussian"
+
+  dof_offset:
+    range: [-0.05, 0.05]
+    operation: "additive"
+    distribution: "uniform"
+  dof_stiffness:
+    range: [0.95, 1.05]
+    operation: "scaling"
+    distribution: "uniform"
+  dof_damping:
+    range: [0.95, 1.05]
+    operation: "scaling"
+    distribution: "uniform"
+
+  friction:
+    range: [0.0, 1.0]
+    operation: "additive"
+    distribution: "uniform"
+  compliance:
+    range: [0.5, 1.5]
+    operation: "additive"
+    distribution: "uniform"
+  restitution:
+    range: [0.0, 1.0]
+    operation: "additive"
+    distribution: "uniform"
+
+  base_com:
+    range: [-0.05, 0.05]
+    operation: "additive"
+    distribution: "uniform"
+  base_mass:
+    range: [0.95, 1.05]
+    operation: "scaling"
+    distribution: "uniform"
+  other_com:
+    range: [-0.005, 0.005]
+    operation: "additive"
+    distribution: "uniform"
+  other_mass:
+    range: [0.98, 1.02]
+    operation: "scaling"
+    distribution: "uniform"
+
+  ball_mass:
+    range: [0.4, 0.45]
+    operation: "additive"
+    distribution: "uniform"
+  ball_restitution:
+    range: [0.0, 1.0]
+    operation: "additive"
+    distribution: "uniform"
+  ball_friction:
+    range: [0.1, 0.3]
+    operation: "additive"
+    distribution: "uniform"
+
+rewards:
+  scales:
+    survival: 3.
+    termination: -1000.
+    pos_still: -100.
+    goal: 15.
+    ball_distance: 50.
+    goal_distance: 500.
+    kick_ball: -20.
+    side_kick_ball: 20.
+    face_ball_pitch: -0.5
+    face_ball_yaw: -0.5
+    root_acc: -1.e-3
+    action_rate: -1.
+    head_action_rate: -15.
+    dof_pos_limits: -100.
+    collision: -100.
+    feet_min_distance: -5.
+    soft_reach: 20. # p1c：ボールが点の 1 m 以内に来た（1 回 20）
+    kick_wild: -100. # p1f：狙いから 45° より外へ蹴った（ボールの速さ。3 m/s で 1 歩 -6、kick_speed は 4 m/s で 1 歩 +12）
+    kick_own: -200. # p1f：それが自分のゴールの方（足して 3 m/s で 1 歩 -18。試しに p1e 500 を 16 秒動かすと、外れた蹴り（速さの合計）の約 4 分の 1 がこれだった）
+    kick_weak: -5. # p1f：0.25 秒後に 1.5 m/s より遅い（1 回 -5）
+    kick_match: 10. # p1f：0.25 秒後の速さが言われた強さ ±1 m/s（1 回 0〜10）
+    save_block: 30. # k1：ゴールへ向かうボールを止めた・はじいた（1 回 30）
+    save_miss: -30. # k1：入れられた（1 回 -30。倒れた罰は 1 回 -20）
+    save_track: 5. # k1：ボールの通り道に入っている（1 歩 0〜0.1）
+    kick_speed: 150. # p1b：足のそばでボールが速くなった時の、狙う所へ向かう速さ（team.yaml と同じ重さ）
+  rew_group_item: ["goal", "ball_distance", "goal_distance", "kick_speed", "soft_reach", "kick_weak", "kick_match", "save_block", "save_miss"]
+  kick_over_coef: 3.0
+  kick_aim_strict: true # p1b：狙いから横へずれた速さを kick_speed から引く
+  kick_dv: 0.5 # p1b：弱く当てた時も蹴りと数える（1.0 → 0.5 m/s）
+  episode_length_s: 60.
+  terminate_height: 0.45
+  terminate_vel: 50.
+  terminate_contacts_on: []
+  penalize_contacts_on: ["Trunk", "H1", "H2", "AL", "AR", "Waist", "Hip", "Shank", "Ankle"]
+  only_positive_rewards: false # if true negative total rewards are clipped at zero (avoids early termination problems)
+  soft_dof_pos_limit: 0.9 # percentage of urdf limits, values above this limit are penalized
+  max_kick_vel: 2.0
+  feet_min_distance: 0.1
+  penalize_pos: 0.7
+  penalize_yaw: 1.0
+  penalize_pos_distance: 1.0

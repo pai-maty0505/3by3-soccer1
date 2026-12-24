@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+out/
+upstream/
+*.mp4
+*.gif
+*.pt
+*.pth
+!weights/*.pth

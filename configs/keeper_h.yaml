@@ -1,0 +1,543 @@
+# k2b（12/19 15:30、試合の作業の案）：keeper_g（k2）の続き。k2 は試合でセーブの後 3 秒以内に入れられたのが 4 割（keeper3 は 26 %）で、
+# 学習の場では止めた所で場面が終わり、倒れて転がった後・こぼれ球を学べなかった。止めても 2.5 秒まで続け（dive_after）、後からゴールへ
+# 入れば入れられた。6 割の場面は、止めた 0.5〜1.5 秒後に、こぼれたボールの所（ゴールから 5 m 以内なら）からもう一度撃つ（dive2_prob）。
+# 倒れた姿勢の歩に小さい罰（dive_down -15：1 歩 -0.3、2 秒倒れたままで -30。止めたのは +300）、終わりにボールがゴールの真ん中から
+# 遠いほどほうび（dive_clear 150：4 m 以上で +150）。k2_300 から
+basic:
+  checkpoint: null
+  headless: false
+  device: cuda:0
+  max_iterations: 20000
+  seed: 42
+  description: ''
+env:
+  num_envs: 8192
+  num_observations: 59
+  num_critic_obs: 71
+  kick_v_obs: true
+  soft_prob: 0.6
+  soft_speed:
+  - 2.5
+  - 3.5
+  shot_speed:
+  - 4.0
+  - 5.0
+  soft_dist:
+  - 3.0
+  - 7.0
+  soft_v_end:
+  - 1.5
+  - 2.0
+  soft_decel: 0.643
+  soft_reach_v: 2.5
+  soft_ang: 1.2
+  soft_reach_dist: 1.0
+  wrong_side_prob: 0.0
+  wrong_side_ang: 1.6
+  roll_prob: 0.0
+  roll_speed:
+  - 2.5
+  - 3.5
+  save_prob: 0.0
+  save_speed:
+  - 4.0
+  - 5.0
+  save_dist:
+  - 3.0
+  - 7.0
+  keeper_pos_prob: 0.0
+  keeper_pos_dist: 0.8
+  keeper_pos_wait:
+  - 1.0
+  - 4.0
+  keeper_ret_prob: 0.35
+  keeper_ret_dist:
+  - 2.0
+  - 5.0
+  keeper_ret_wait:
+  - 3.0
+  - 6.0
+  kpos_far_prob: 0.25
+  kpos_far_wait:
+  - 2.0
+  - 6.0
+  save_second_prob: 0.0
+  save_second_wait:
+  - 0.3
+  - 1.0
+  save_second_dist: 5.0
+  kpos_dist:
+  - 3.0
+  - 7.0
+  save_wide_prob: 0.0
+  save_wide_y:
+  - 0.9
+  - 1.2
+  kpos_block: true
+  kpos_block_x: 0.5
+  kpos_block_v: 1.0
+  kpos_hold_prob: 0.0
+  keeper_switch:
+  - 0.1
+  - 0.3
+  p1_goto_prob: 0.0
+  p1_goto_dist:
+  - 1.0
+  - 4.0
+  p1_goto_again: 0.5
+  goto_hold: 2.0
+  scene_end_s: 10.0
+  num_privileged_obs: 14
+  num_amp_obs: 41
+  num_actions: 15
+  env_spacing: 1.0
+  dive_prob: 1.0
+  dive_dist:
+  - 3.0
+  - 7.0
+  dive_wide_prob: 0.7
+  dive_wide_y:
+  - 0.6
+  - 1.2
+  dive_lead:
+  - 0.7
+  - 1.1
+  dive_time: 2.5
+  dive_after: true
+  dive2_prob: 0.6
+  dive2_delay:
+  - 0.5
+  - 1.5
+motion:
+  motion_path: data
+  reference_state_init: true
+  replay_buffer_size: 1000000
+runner:
+  num_stack: 50
+  horizon_length: 24
+  save_path: .
+  save_interval: 100
+  use_wandb: true
+viewer:
+  pos:
+  - 3.0
+  - -3.0
+  - 2.0
+  lookat:
+  - 0.0
+  - 0.0
+  - 0.0
+  record_video: false
+  record_interval: 5.0
+  record_env_idx: 0
+algorithm:
+  num_learning_epochs: 5
+  num_mini_batches: 4
+  history_embedding_dim: 64
+  learning_rate: 0.001
+  discriminator_lr: 0.0001
+  gamma: 0.995
+  lam: 0.95
+  bound_coef: 100.0
+  reconstruction_coef: 1.0
+  entropy_coef: -0.01
+  symmetric_coef: 10.0
+  amp_coef: 1.0
+  grad_pen_coef: 5.0
+  desired_kl: 0.01
+  advantage_coef:
+  - 2.0
+  - 1.0
+  amp_reward_coef: 0.05
+sim:
+  dt: 0.002
+  substeps: 1
+  up_axis: z
+  gravity:
+  - 0.0
+  - 0.0
+  - -9.81
+  physics_engine: physx
+  physx:
+    num_threads: 4
+    solver_type: 1
+    num_position_iterations: 4
+    num_velocity_iterations: 1
+    contact_offset: 0.02
+    rest_offset: 0.0
+    bounce_threshold_velocity: 0.2
+    max_depenetration_velocity: 100.0
+    default_buffer_size_multiplier: 5.0
+    max_gpu_contact_pairs: 8388608
+    num_subscenes: 4
+    contact_collection: 1
+asset:
+  file: resources/T1.urdf
+  mujoco_file: resources/T1.xml
+  name: T1
+  base_name: Trunk
+  head_name: H2
+  foot_names:
+  - left_foot_link
+  - right_foot_link
+  disable_gravity: false
+  default_dof_drive_mode: 3
+  collapse_fixed_joints: true
+  fix_base_link: false
+  self_collisions: 0
+  replace_cylinder_with_capsule: false
+  flip_visual_attachments: false
+  density: 0.001
+  angular_damping: 0.0
+  linear_damping: 0.0
+  max_angular_velocity: 1000.0
+  max_linear_velocity: 1000.0
+  armature: 0.0
+  thickness: 0.01
+  feet_edge_pos:
+  - - 0.1215
+    - 0.05
+    - -0.0432508
+  - - 0.1215
+    - -0.05
+    - -0.0432508
+  - - -0.1015
+    - 0.05
+    - -0.0432508
+  - - -0.1015
+    - -0.05
+    - -0.0432508
+  camera_pos:
+  - 0.07
+  - 0.0
+  - 0.11
+  camera_fov:
+  - 180
+  - 58
+init_state:
+  pos:
+  - 0.0
+  - 0.0
+  - 0.72
+  rot:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+  lin_vel:
+  - 0.0
+  - 0.0
+  - 0.0
+  ang_vel:
+  - 0.0
+  - 0.0
+  - 0.0
+  default_joint_angles:
+    Hip_Pitch: -0.2
+    Knee_Pitch: 0.4
+    Ankle_Pitch: -0.25
+    default: 0.0
+control:
+  stiffness:
+    Head: 50
+    Waist: 200.0
+    Hip: 200.0
+    Knee: 200.0
+    Ankle: 50.0
+  damping:
+    Head: 1
+    Waist: 5.0
+    Hip: 5.0
+    Knee: 5.0
+    Ankle: 1.0
+  action_scale: 1.0
+  decimation: 10
+terrain:
+  type: trimesh
+  static_friction: 0.5
+  dynamic_friction: 0.5
+  restitution: 0.0
+  terrain_length: 20.0
+  terrain_width: 20.0
+  border_size: 20.0
+  num_terrains: 8
+  terrain_proportions:
+  - 0.0
+  - 0.0
+  - 0.5
+  - 0.5
+  slope: 0.1
+  random_height: 0.05
+  discrete_height: 0.02
+  horizontal_scale: 0.1
+  vertical_scale: 0.005
+  slope_threshold: 2.0
+normalization:
+  gravity: 1.0
+  lin_vel: 1.0
+  ang_vel: 1.0
+  dof_pos: 1.0
+  dof_vel: 0.1
+  push_force: 0.1
+  push_torque: 0.5
+  clip_actions: 1.0
+noise:
+  gravity:
+    range:
+    - 0.0
+    - 0.01
+    operation: additive
+    distribution: gaussian
+  lin_vel:
+    range:
+    - 0.0
+    - 0.05
+    operation: additive
+    distribution: gaussian
+  ang_vel:
+    range:
+    - 0.0
+    - 0.1
+    operation: additive
+    distribution: gaussian
+  dof_pos:
+    range:
+    - 0.0
+    - 0.01
+    operation: additive
+    distribution: gaussian
+  dof_vel:
+    range:
+    - 0.0
+    - 0.1
+    operation: additive
+    distribution: gaussian
+  height:
+    range:
+    - 0.0
+    - 0.02
+    operation: additive
+    distribution: gaussian
+  goal_pos:
+    range:
+    - 0.0
+    - 0.5
+    operation: additive
+    distribution: gaussian
+  base_yaw:
+    range:
+    - 0.0
+    - 0.1
+    operation: additive
+    distribution: gaussian
+randomization:
+  init_dof_pos:
+    range:
+    - 0.0
+    - 0.05
+    operation: additive
+    distribution: gaussian
+  init_base_pos_xy:
+    range:
+    - -1.0
+    - 1.0
+    operation: additive
+    distribution: uniform
+  init_base_lin_vel_xy:
+    range:
+    - 0.0
+    - 0.1
+    operation: additive
+    distribution: gaussian
+  kick_interval_s: 2.0
+  kick_lin_vel:
+    range:
+    - 0.0
+    - 0.1
+    operation: additive
+    distribution: gaussian
+  kick_ang_vel:
+    range:
+    - 0.0
+    - 0.02
+    operation: additive
+    distribution: gaussian
+  push_interval_s: 5.0
+  push_duration_s: 1.0
+  push_force:
+    range:
+    - 0.0
+    - 20.0
+    operation: additive
+    distribution: gaussian
+  push_torque:
+    range:
+    - 0.0
+    - 2.0
+    operation: additive
+    distribution: gaussian
+  reset_ball_prob: 0.001
+  kick_ball_prob: 0.005
+  kick_ball_vel: 0.5
+  ball_delay_step:
+    range:
+    - 6
+    - 1
+    operation: additive
+    distribution: gaussian
+  dof_offset:
+    range:
+    - -0.05
+    - 0.05
+    operation: additive
+    distribution: uniform
+  dof_stiffness:
+    range:
+    - 0.95
+    - 1.05
+    operation: scaling
+    distribution: uniform
+  dof_damping:
+    range:
+    - 0.95
+    - 1.05
+    operation: scaling
+    distribution: uniform
+  friction:
+    range:
+    - 0.0
+    - 1.0
+    operation: additive
+    distribution: uniform
+  compliance:
+    range:
+    - 0.5
+    - 1.5
+    operation: additive
+    distribution: uniform
+  restitution:
+    range:
+    - 0.0
+    - 1.0
+    operation: additive
+    distribution: uniform
+  base_com:
+    range:
+    - -0.05
+    - 0.05
+    operation: additive
+    distribution: uniform
+  base_mass:
+    range:
+    - 0.95
+    - 1.05
+    operation: scaling
+    distribution: uniform
+  other_com:
+    range:
+    - -0.005
+    - 0.005
+    operation: additive
+    distribution: uniform
+  other_mass:
+    range:
+    - 0.98
+    - 1.02
+    operation: scaling
+    distribution: uniform
+  ball_mass:
+    range:
+    - 0.4
+    - 0.45
+    operation: additive
+    distribution: uniform
+  ball_restitution:
+    range:
+    - 0.0
+    - 1.0
+    operation: additive
+    distribution: uniform
+  ball_friction:
+    range:
+    - 0.1
+    - 0.3
+    operation: additive
+    distribution: uniform
+  bump_interval_s: 0.0
+rewards:
+  scales:
+    survival: 0.0
+    termination: 0.0
+    pos_still: 0.0
+    goal: 0.0
+    ball_distance: 0.0
+    goal_distance: 0.0
+    kick_ball: 0.0
+    side_kick_ball: 0.0
+    face_ball_pitch: 0.0
+    face_ball_yaw: 0.0
+    root_acc: 0.0
+    action_rate: -1.0
+    head_action_rate: -15.0
+    dof_pos_limits: -20.0
+    collision: 0.0
+    feet_min_distance: 0.0
+    soft_reach: 0.0
+    kick_wild: 0.0
+    kick_own: 0.0
+    kick_weak: 0.0
+    kick_match: 0.0
+    goto_distance: 0.0
+    goto_hold: 0.0
+    goto_vel: 0.0
+    goto_close: 0.0
+    goto_look: 0.0
+    goto_ball: 0.0
+    goto_touch: 0.0
+    goto_fall: 0.0
+    goto_fast: 0.0
+    goto_spin: 0.0
+    save_block: 0.0
+    save_miss: 0.0
+    save_track: 20.0
+    keeper_look: 0.0
+    keeper_fall: 0.0
+    keeper_close: 0.0
+    kick_speed: 0.0
+    dive_block: 300.0
+    dive_miss: -300.0
+    dive_down: -15.0
+    dive_clear: 150.0
+  rew_group_item:
+  - dive_block
+  - dive_miss
+  - save_track
+  - dive_clear
+  goto_vmax: 1.0
+  goto_fast_v: 1.0
+  keeper_vmax: 1.5
+  keeper_look_dist: 1.0
+  kick_over_coef: 3.0
+  kick_aim_strict: true
+  kick_dv: 0.5
+  episode_length_s: 60.0
+  terminate_height: 0.45
+  terminate_vel: 50.0
+  terminate_contacts_on: []
+  penalize_contacts_on:
+  - Trunk
+  - H1
+  - H2
+  - AL
+  - AR
+  - Waist
+  - Hip
+  - Shank
+  - Ankle
+  only_positive_rewards: false
+  soft_dof_pos_limit: 0.9
+  max_kick_vel: 2.0
+  feet_min_distance: 0.1
+  penalize_pos: 0.7
+  penalize_yaw: 1.0
+  penalize_pos_distance: 1.0
