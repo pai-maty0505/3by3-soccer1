@@ -37,7 +37,7 @@ M0_FIX_ADD=ppsko,ppsshot,ppsgk MUJOCO_GL=egl ../.venv/bin/python match3v3.py --s
 
 **重み（`weights/`）**：`ks4_100.pth`・`s2c_50.pth` は、清華大学の学習済みの重み（`upstream/code/logs/model.pth`、BSD-3-Clause）から、このリポジトリの学習（`scripts/learn/`）で続けて学習したものです。方策の重みだけを取り出してあります（学習の途中の記録は入れていません）。清華大学のコードの著作権の表示と条件は `LICENSE-tsinghua` にあります。`models/*.npz` は、ユーザーの前の作品（kicker_and_keeper・biped-pass-shoot）で学習した方策です。
 
-**ライセンス**：このリポジトリのコード（清華大学のコードから来ている部分と `third_party/` を除く）は BSD 3-Clause です（`LICENSE`）。清華大学のコードから来ている部分とその重みから続けて学習した重みは、元の著作権の表示と条件（`LICENSE-tsinghua`、BSD 3-Clause）に従います。`third_party/booster_t1/` は、その中の `LICENSE` に従います。くわしくは下の「5. ライセンス上の注意」。
+**ライセンス**：このリポジトリのコード（清華大学のコードから来ている部分と `third_party/` を除く）は BSD 3-Clause です（`LICENSE`）。清華大学のコードから来ている部分とその重みから続けて学習した重みは、元の著作権の表示と条件（`LICENSE-tsinghua`、BSD 3-Clause）に従います。`third_party/booster_t1/` は、その中の `LICENSE` に従います。くわしくは下の「4. ライセンス上の注意」。
 
 以下は、開発中のリポジトリの README をそのまま載せたものです（issue への言及は、非公開のリポジトリのものです）。
 
@@ -280,7 +280,7 @@ bash scripts/auto/start.sh
 
 ---
 
-## 5. ライセンス上の注意
+## 4. ライセンス上の注意
 
 > **結論：清華大学のコード・重み・お手本の動きは BSD-3-Clause。写して直したファイルには、元の著作権の表示と条件を必ず残す。作者たちの名前を宣伝に使わない。**
 
